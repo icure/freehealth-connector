@@ -400,5 +400,9 @@ class RecipeController(val recipeV4Service: RecipeV4Service) {
     fun getGalToAdministrationUnit(@PathVariable galId: String): Code? = recipeV4Service.getGalToAdministrationUnit(galId)
 
     @GetMapping("/{rid}", produces = [MediaType.APPLICATION_JSON_UTF8_VALUE])
-    fun getPrescription(@PathVariable rid: String): PrescriptionFullWithFeedback? = recipeV4Service.getPrescription(rid)
+    fun getPrescription(
+        @RequestHeader(name = "X-FHC-keystoreId") keystoreId: UUID,
+        @RequestHeader(name = "X-FHC-passPhrase") passPhrase: String,
+        @PathVariable rid: String
+    ): PrescriptionFullWithFeedback? = recipeV4Service.getPrescription(keystoreId, passPhrase, rid)
 }
