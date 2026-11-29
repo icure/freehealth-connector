@@ -247,23 +247,23 @@ class EagreementServiceUtilsImpl(): EagreementServiceUtils {
             identifier = listOf(
                 Identifier().apply {
                     when{
-                        !patientSsin.isNullOrEmpty() && ioMembership.isNullOrEmpty() -> {
+                        !patientSsin.isNullOrEmpty() && io.isNullOrEmpty() -> {
                             system = CodingSystemEnum.SSIN.codingSystem
                             value = patientSsin
                         }
-                        patientSsin.isNullOrEmpty() && !ioMembership.isNullOrEmpty() && !io.isNullOrEmpty() -> {
-                            system = CodingSystemEnum.INSURANCY_MEMBERSHIP.codingSystem
-                            value = ioMembership
+                        !patientSsin.isNullOrEmpty() && !io.isNullOrEmpty() -> {
+                            system = CodingSystemEnum.SSIN.codingSystem
+                            value = patientSsin
                             assigner = Reference(identifier = Identifier().apply {
                                 system = CodingSystemEnum.INSURANCE_NUMBER.codingSystem
                                 value = io
                             })
                         }
-                        !patientSsin.isNullOrEmpty() && !ioMembership.isNullOrEmpty() -> {
+                        patientSsin.isNullOrEmpty() && !io.isNullOrEmpty() && !ioMembership.isNullOrEmpty() -> {
                             system = CodingSystemEnum.INSURANCY_MEMBERSHIP.codingSystem
                             value = ioMembership
                             assigner = Reference(identifier = Identifier().apply {
-                                system = CodingSystemEnum.INSURANCE_NUMBER.codingSystem
+                                system = CodingSystemEnum. INSURANCE_NUMBER.codingSystem
                                 value = io
                             })
                         }
@@ -574,7 +574,7 @@ class EagreementServiceUtilsImpl(): EagreementServiceUtils {
         subTypeCode: String?,
         attachments: List<EagreementController.Attachment>?,
         prescriptionDate: DateTime?
-    ): JsonObject? {
+    ): JsonObject {
         val uuidGenerator = IdGeneratorFactory.getIdGenerator("uuid")
         val practitionerRole1UUID = uuidGenerator.generateId()
         var entries = mutableListOf<BundleEntry>()
