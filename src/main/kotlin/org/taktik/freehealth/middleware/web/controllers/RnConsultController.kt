@@ -21,9 +21,8 @@
 package org.taktik.freehealth.middleware.web.controllers
 
 import ma.glasnost.orika.MapperFacade
-import org.springframework.http.HttpStatus
+import io.swagger.annotations.ApiParam
 import org.springframework.http.MediaType
-import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -31,35 +30,16 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
-import org.springframework.web.bind.annotation.ResponseBody
-import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.taktik.freehealth.middleware.dto.consultrnv2.RnConsultSearchPersonBySsinResponseDto
 import org.taktik.freehealth.middleware.dto.consultrnv2.RnConsultSearchPersonPhoneticallyResponseDto
 import org.taktik.freehealth.middleware.dto.consultrnv2.RnConsultPersonMid
-import org.taktik.freehealth.middleware.exception.MissingTokenException
 import org.taktik.freehealth.middleware.service.RnConsultService
 import java.util.*
-import javax.servlet.http.HttpServletRequest
 
 @RestController
 @RequestMapping("/rnconsult")
 class RnConsultController(val rnConsultService: RnConsultService, val mapper: MapperFacade){
-    @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    @ExceptionHandler(MissingTokenException::class)
-    @ResponseBody
-    fun handleUnauthorizedRequest(req: HttpServletRequest, ex: Exception): String = ex.message ?: "unknown reason"
-
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    @ExceptionHandler(IllegalArgumentException::class)
-    @ResponseBody
-    fun handleBadRequest(req: HttpServletRequest, ex: Exception): String = ex.message ?: "unknown reason"
-
-    @ResponseStatus(HttpStatus.BAD_GATEWAY)
-    @ExceptionHandler(javax.xml.ws.soap.SOAPFaultException::class)
-    @ResponseBody
-    fun handleBadRequest(req: HttpServletRequest, ex: javax.xml.ws.soap.SOAPFaultException): String = ex.message ?: "unknown reason"
-
     @GetMapping("/bySsin/{ssin}", produces = [MediaType.APPLICATION_JSON_UTF8_VALUE])
     fun searchPersonBySsin(
         @RequestHeader(name = "X-FHC-keystoreId") keystoreId: UUID,
@@ -84,12 +64,12 @@ class RnConsultController(val rnConsultService: RnConsultService, val mapper: Ma
         @PathVariable(value = "lastName") lastName: String,
         @RequestParam(required = false) firstName: String?,
         @RequestParam(required = false) middleName: String?,
-        @RequestParam(required = false) matchingType: String?,
-        @RequestParam(required = false) gender: String?,
+        @ApiParam(value = "FIRST_LETTER_FIRST_GIVENNAME, COMPLETE_FIRST_GIVENNAME, ALL_GIVENNAME or IGNORE_GIVENNAME. Defaults to COMPLETE_FIRST_GIVENNAME, or IGNORE_GIVENNAME when no firstName is given") @RequestParam(required = false) matchingType: String?,
+        @ApiParam(value = "MALE/M or FEMALE/F. Any other value, or no value, does not filter on gender") @RequestParam(required = false) gender: String?,
         @RequestParam(required = false) countryCode: Int?,
         @RequestParam(required = false) cityCode: String?,
-        @RequestParam(required = false) tolerance: Int?,
-        @RequestParam(required = false) limit: Int?
+        @ApiParam(value = "Tolerance on the date of birth. Defaults to 0") @RequestParam(required = false) tolerance: Int?,
+        @ApiParam(value = "Maximum number of results. Defaults to 20") @RequestParam(required = false) limit: Int?
     ): RnConsultSearchPersonPhoneticallyResponseDto?{
         return rnConsultService.searchPersonPhonetically(
             keystoreId = keystoreId,
