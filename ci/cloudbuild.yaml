@@ -3,8 +3,14 @@ steps:
         entrypoint: 'bash'
         args: [ '-c', 'git fetch --unshallow --tags && git checkout ${BRANCH_NAME}' ]
 
+    # Images are pushed to Artifact Registry (taktik-icure/docker) with the build service account
+    -   name: 'gcr.io/cloud-builders/gcloud'
+        entrypoint: 'bash'
+        args: [ '-c', 'gcloud auth print-access-token > /workspace/.ar-token' ]
+
     -   name: 'gcr.io/cloud-builders/docker'
-        args: ['login', 'docker.taktik.be', '--username', '${_REPO_USERNAME}', '--password', '${_REPO_PASSWORD}']
+        entrypoint: 'bash'
+        args: [ '-c', 'docker login europe-west1-docker.pkg.dev --username=oauth2accesstoken --password-stdin < /workspace/.ar-token; rc=$?; rm -f /workspace/.ar-token; exit $rc' ]
 
     -   name: 'gcr.io/cloud-builders/javac' # java + docker
         entrypoint: 'bash'

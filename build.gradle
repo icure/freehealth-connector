@@ -17,11 +17,18 @@ buildscript {
 	}
 	repositories {
 		mavenCentral()
+		gradlePluginPortal()
 		maven {
 			url = "https://repo.ehealth.fgov.be/artifactory/maven2"
 		}
 		maven {
-			url = "https://maven.taktik.be/content/groups/public"
+			url = "https://europe-west1-maven.pkg.dev/taktik-icure/maven-icure"
+		}
+		maven {
+			url = "https://europe-west1-maven.pkg.dev/taktik-icure/maven-icure-public"
+		}
+		maven {
+			url = "https://www.e-contract.be/maven2"
 		}
 	}
 	dependencies {
@@ -46,6 +53,7 @@ apply plugin: 'org.springframework.boot'
 apply plugin: 'docker-java'
 apply plugin: 'com.github.jk1.dependency-license-report'
 dockerJava.imageGroup = 'icure'
+dockerJava.imageRepoAndName = 'europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector'
 
 licenseReport {
 	renderers = [new CsvReportRenderer()]
@@ -94,7 +102,17 @@ repositories {
 	mavenCentral()
 	jcenter()
 	maven {
-		url = "https://maven.taktik.be/content/groups/public"
+		url = "https://europe-west1-maven.pkg.dev/taktik-icure/maven-icure"
+	}
+	maven {
+		url = "https://europe-west1-maven.pkg.dev/taktik-icure/maven-icure-public"
+	}
+	maven {
+		url = "https://www.e-contract.be/maven2"
+	}
+	maven {
+		url = "https://repo.spring.io/milestone"
+		content { includeGroup "org.springframework.cloud" }
 	}
 	maven {
 		url = "https://repo.ehealth.fgov.be/artifactory/maven2"
