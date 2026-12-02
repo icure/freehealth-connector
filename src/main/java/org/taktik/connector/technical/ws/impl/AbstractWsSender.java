@@ -134,6 +134,7 @@ public abstract class AbstractWsSender {
    private static URL generateEndpoint(final SOAPMessageContext request) throws MalformedURLException {
       String requestedTarget = (String)request.get("javax.xml.ws.service.endpoint.address");
       String target = EndpointDistributor.getInstance().getActiveEndpoint(requestedTarget);
+      org.taktik.freehealth.middleware.sentry.SentryRequestTags.recordRemoteService(target);
       request.put("javax.xml.ws.service.endpoint.address", target);
       URL targetURL = new URL(target);
       StringBuilder context = new StringBuilder();

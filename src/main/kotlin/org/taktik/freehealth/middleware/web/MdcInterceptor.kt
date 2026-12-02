@@ -1,9 +1,11 @@
 package org.taktik.freehealth.middleware.web
 
 import io.sentry.Sentry
+import io.sentry.event.UserBuilder
 import org.slf4j.MDC
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.HandlerInterceptor
+import org.taktik.freehealth.middleware.sentry.SentryRequestTags
 import java.util.UUID
 import javax.servlet.http.HttpServletRequest
 import javax.servlet.http.HttpServletResponse
@@ -17,6 +19,8 @@ class MdcInterceptor : HandlerInterceptor {
         handler: Any
     ): Boolean {
 
+        // The Sentry context is thread-bound; never inherit tags from a previous request on this thread
+        Sentry.clearContext()
 
         val correlationId  : String = request.getHeader("X-Correlation-Id")
             ?.takeIf { it.isNotBlank() }
@@ -25,6 +29,12 @@ class MdcInterceptor : HandlerInterceptor {
         MDC.put("correlationId", correlationId)
         Sentry.getContext().addTag("trace_id", correlationId)
         Sentry.getContext().addExtra("correlationId", correlationId)
+
+        // Searchable tags: company, keystoreId, sap_id, userAgent, requestPath, service, operation
+        val tags = SentryRequestTags.tagsFor(request, handler)
+        tags.forEach { (name, value) -> Sentry.getContext().addTag(name, value) }
+        // user.id is the shared customer key across components (see the Sentry L3 logging page)
+        tags[SentryRequestTags.TAG_SAP_ID]?.let { Sentry.getContext().user = UserBuilder().setId(it).build() }
 
         val company : String = request.getHeader("X-Company")
             ?.takeIf { it.isNotBlank() }
@@ -60,8 +70,10 @@ class MdcInterceptor : HandlerInterceptor {
         MDC.put("startTime", startTime)
         Sentry.getContext().addExtra("startTime", startTime)
 
-        MDC.put("requestPath", request.requestURI)
-        Sentry.getContext().addExtra("requestPath", request.requestURI)
+        // Route template, not the raw URI: the URI contains the patient SSIN (/eattestv3/send/{patientSsin})
+        val requestPath = tags.getValue(SentryRequestTags.TAG_REQUEST_PATH)
+        MDC.put("requestPath", requestPath)
+        Sentry.getContext().addExtra("requestPath", requestPath)
 
         return true
     }
@@ -73,5 +85,6 @@ class MdcInterceptor : HandlerInterceptor {
         ex: Exception?
     ) {
         MDC.clear()
+        Sentry.clearContext()
     }
 }

@@ -86,6 +86,7 @@
 		<filter class="ch.qos.logback.classic.filter.ThresholdFilter">
 			<level>ERROR</level>
 		</filter>
+		<filter class="org.taktik.freehealth.middleware.logging.HandledExceptionLogFilter" />
 	</appender>
 
     <!-- Per-request trace file, fed by the X-FHC-debug header -->

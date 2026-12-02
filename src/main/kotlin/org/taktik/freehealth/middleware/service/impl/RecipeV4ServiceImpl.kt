@@ -94,6 +94,7 @@ import org.taktik.connector.technical.service.keydepot.KeyDepotService
 import org.taktik.connector.technical.service.sts.security.impl.KeyStoreCredential
 import org.taktik.connector.technical.utils.ConnectorXmlUtils
 import org.taktik.connector.technical.utils.MarshallerHelper
+import org.taktik.connector.technical.utils.RequestDebug
 import org.taktik.freehealth.middleware.dao.CodeDao
 import org.taktik.freehealth.middleware.domain.common.Patient
 import org.taktik.freehealth.middleware.domain.recipe.*
@@ -571,7 +572,9 @@ class RecipeV4ServiceImpl(
             validator.validatePrescription(prescription, selectedType)
             log.debug("prescription $selectedType XML:\n${String(prescription)}")
         } catch (e: Exception) {
-            log.error("prescription $selectedType XML:\n${String(prescription)} does not validate", e);
+            // The XML holds patient and medical data; only the X-FHC-debug trace may carry it, never Sentry
+            RequestDebug.trace("prescription {} XML:\n{} does not validate", selectedType, String(prescription))
+            log.error("prescription $selectedType does not validate", e);
             //throw IllegalArgumentException("Invalid $selectedType prescription XML:\n${String(prescription)}", e);
         }
 

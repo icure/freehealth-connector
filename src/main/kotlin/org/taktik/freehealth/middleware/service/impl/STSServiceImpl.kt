@@ -857,15 +857,20 @@ class STSServiceImpl(val keystoresMap: IMap<UUID, ByteArray>, val tokensMap: IMa
             log.info("requestToken: tokensMap size: ${tokensMap.size}")
             samlTokenResult
         } catch (e: TechnicalConnectorException) {
+            debugLog { "requestToken: failure detail id='$nihiiOrSsin' cert=${certParser.type}/${certParser.id}" }
             log.error(
-                "requestToken: STS token request failure for quality '$normalizedQuality' id='$nihiiOrSsin' " +
-                    "cert=${certParser.type}/${certParser.id}: ${e.errorCode} : ${e.message}", e
+                "requestToken: STS token request failure for quality '$normalizedQuality' " +
+                    "certType=${certParser.type}: ${e.errorCode} : ${e.message}", e
             )
             currentToken // FIXME: should throw if no currentToken
         } catch (e: Exception) {
+            debugLog {
+                "requestToken: rejected detail id='$nihiiOrSsin' cert=${certParser.type}/${certParser.id} | " +
+                    "attributes: ${attributes.joinToString { "${it.name}=${it.values.joinToString(";")}" }}"
+            }
             log.error(
-                "requestToken: STS rejected the request for quality '$normalizedQuality' id='$nihiiOrSsin' " +
-                    "cert=${certParser.type}/${certParser.id} | attributes: ${attributes.joinToString { "${it.name}=${it.values.joinToString(";")}" }} " +
+                "requestToken: STS rejected the request for quality '$normalizedQuality' " +
+                    "certType=${certParser.type} | attributes: ${attributes.joinToString { it.name }} " +
                     "| designators: ${designators.joinToString { it.name }}", e
             )
             throw e
@@ -919,8 +924,8 @@ class STSServiceImpl(val keystoresMap: IMap<UUID, ByteArray>, val tokensMap: IMa
                 arrayOfNulls<Any>(0)
             )
         } catch (e: java.lang.IllegalStateException) {
-            log.error("Invalid certificate: ${parser.id} : ${parser.identifier} : ${parser.application} - nihii/ssin: ${nihiiOrSsin
-                ?: ""}")
+            debugLog { "Invalid certificate detail: ${parser.id} - nihii/ssin: ${nihiiOrSsin ?: ""}" }
+            log.error("Invalid certificate: ${parser.identifier} : ${parser.application}")
             null
         }
     }

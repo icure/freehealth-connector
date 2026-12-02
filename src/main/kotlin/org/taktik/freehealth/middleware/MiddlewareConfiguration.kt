@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler
 import org.springframework.web.servlet.HandlerExceptionResolver
+import org.taktik.freehealth.middleware.sentry.SentryCaptureExceptionResolver
 
 
 @Configuration
@@ -15,9 +16,10 @@ class MiddlewareConfiguration {
         threadNamePrefix = "ThreadPoolTaskScheduler"
     }
 
+    // Replaces io.sentry.spring.SentryExceptionResolver, which duplicated every event and bypassed tags and fingerprints
     @Bean
     fun sentryExceptionResolver(): HandlerExceptionResolver {
-        return io.sentry.spring.SentryExceptionResolver()
+        return SentryCaptureExceptionResolver()
     }
 
     @Bean

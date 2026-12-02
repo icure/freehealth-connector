@@ -7,19 +7,24 @@ import io.sentry.event.interfaces.HttpInterface
 import io.sentry.event.interfaces.SentryException
 import io.sentry.event.interfaces.SentryStackTraceElement
 import io.sentry.event.interfaces.StackTraceInterface
+import io.sentry.servlet.SentryServletRequestListener
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.event.EventListener
+import org.taktik.freehealth.middleware.sentry.SentryRequestTags
+import org.taktik.freehealth.middleware.sentry.SentryScrubber
 import java.io.File
 import java.util.ArrayDeque
 
 @Configuration
 class SentryConfig {
     private val log = LoggerFactory.getLogger(this.javaClass)
-    private val scrubbedHeaderNames = setOf("X-FHC-PassPhrase")
-    private val scrubbedHeaderValue = "[Filtered]"
+    private val scrubbedHeaderNames = setOf(
+        "X-FHC-PassPhrase", "X-FHC-tokenId", "Authorization", "Proxy-Authorization", "Cookie", "Set-Cookie"
+    )
+    private val scrubbedHeaderValue = SentryScrubber.FILTERED
 
     @Value("\${sentry.dsn:}")
     private val sentryDsn: String? = null
@@ -52,8 +57,10 @@ class SentryConfig {
         if(client != null) {
             val resolvedRelease = normalizeRelease(release) ?: resolveJarVersion()
             resolvedRelease?.let { client.release = it }
-            client.environment = activeProfile
-            client.addTag("OS", System.getenv("os.name"))
+            client.environment = environmentOf(activeProfile)
+            client.addTag(SentryRequestTags.TAG_COMPONENT, SentryRequestTags.COMPONENT)
+            // os.name is a system property, not an environment variable
+            System.getProperty("os.name")?.let { client.addTag("OS", it) }
             client.addBuilderHelper { eventBuilder -> scrubData(eventBuilder) }
             log.info("Sentry initialized for environment: {} with release: {}", activeProfile, resolvedRelease)
         } else {
@@ -65,13 +72,16 @@ class SentryConfig {
         val sentryInterfaces = eventBuilder.event.sentryInterfaces
         val httpInterface = sentryInterfaces[HttpInterface.HTTP_INTERFACE] as? HttpInterface
         if (httpInterface != null) {
+            // The URL and query string carry the patient SSIN; parameter values carry names and medical data
+            val route = SentryServletRequestListener.getServletRequest()?.let { SentryRequestTags.routeOf(it) }
+                ?: SentryRequestTags.normalizePath(runCatching { java.net.URI(httpInterface.requestUrl).path }.getOrNull())
             eventBuilder.withSentryInterface(
                 HttpInterface(
-                    httpInterface.requestUrl,
+                    SentryScrubber.scrubUrl(httpInterface.requestUrl, route),
                     httpInterface.method,
-                    httpInterface.parameters,
-                    httpInterface.queryString,
-                    httpInterface.cookies,
+                    httpInterface.parameters.mapValues { listOf(scrubbedHeaderValue) },
+                    null,
+                    httpInterface.cookies.mapValues { scrubbedHeaderValue },
                     httpInterface.remoteAddr,
                     httpInterface.serverName,
                     httpInterface.serverPort,
@@ -84,10 +94,16 @@ class SentryConfig {
                     httpInterface.authType,
                     httpInterface.remoteUser,
                     scrubHeaders(httpInterface.headers),
-                    httpInterface.body
+                    null
                 ),
                 true
             )
+        }
+
+        val message = eventBuilder.event.message
+        val scrubbedMessage = SentryScrubber.scrubText(message)
+        if (scrubbedMessage != message) {
+            eventBuilder.withMessage(scrubbedMessage)
         }
 
         val stackTraceInterface = sentryInterfaces[StackTraceInterface.STACKTRACE_INTERFACE] as? StackTraceInterface
@@ -98,6 +114,11 @@ class SentryConfig {
         val exceptionInterface = sentryInterfaces[ExceptionInterface.EXCEPTION_INTERFACE] as? ExceptionInterface
         if (exceptionInterface != null) {
             eventBuilder.withSentryInterface(sanitizeExceptionInterface(exceptionInterface), true)
+        } else if (eventBuilder.event.fingerprint.isNullOrEmpty()) {
+            // Log events without exception group on the message; ids, GUIDs and numbers must not split the issue
+            eventBuilder.withFingerprint(
+                listOfNotNull(eventBuilder.event.logger, SentryScrubber.fingerprintText(eventBuilder.event.message))
+            )
         }
     }
 
@@ -123,9 +144,13 @@ class SentryConfig {
             if (sanitizedStackTrace !== sentryException.stackTraceInterface) {
                 hasChanges = true
             }
+            val scrubbedMessage = SentryScrubber.scrubText(sentryException.exceptionMessage)
+            if (scrubbedMessage != sentryException.exceptionMessage) {
+                hasChanges = true
+            }
             sanitizedExceptions.add(
                 SentryException(
-                    sentryException.exceptionMessage,
+                    scrubbedMessage,
                     sentryException.exceptionClassName,
                     sentryException.exceptionPackageName,
                     sanitizedStackTrace,
@@ -158,6 +183,16 @@ class SentryConfig {
             }
         }.toTypedArray()
         return StackTraceInterface(sanitizedFrames)
+    }
+
+    // Environment values agreed for all components: prod, test, development
+    private fun environmentOf(profile: String?): String {
+        val p = profile.orEmpty().toLowerCase()
+        return when {
+            p.contains("prod") -> "prod"
+            p.contains("acpt") || p.contains("test") -> "test"
+            else -> "development"
+        }
     }
 
     private fun normalizeRelease(rawRelease: String?): String? {
