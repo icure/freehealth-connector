@@ -1,5 +1,5 @@
 ARG version
-FROM --platform=$BUILDPLATFORM docker.taktik.be/icure/freehealth-connector:$version AS builder
+FROM --platform=$BUILDPLATFORM europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector:$version AS builder
 
 FROM gcr.io/distroless/java21-debian13:nonroot
 ARG version

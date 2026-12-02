@@ -85,6 +85,8 @@ spec:
             successThreshold: 1
             failureThreshold: 3
                 {{- end }}
+      {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
-        - name: regsecret
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
   {{- end }}

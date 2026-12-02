@@ -6,10 +6,14 @@ steps:
   -   name: 'taktik/git-version:2.0.21-g2f3751c36c'
       args: [ '-f', 'git.version' ]
 
+  # Images and the chart are pushed to Artifact Registry (taktik-icure/docker and taktik-icure/helm) with the build service account
+  -   name: 'gcr.io/cloud-builders/gcloud'
+      entrypoint: 'bash'
+      args: [ '-c', 'gcloud auth print-access-token > /workspace/.ar-token' ]
+
   -   name: 'docker:24-git'
       entrypoint: 'sh'
-      args: [ '-c', 'echo $$REPO_PASSWORD | docker login docker.taktik.be --username=$$REPO_USERNAME --password-stdin' ]
-      secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
+      args: [ '-c', 'docker login europe-west1-docker.pkg.dev --username=oauth2accesstoken --password-stdin < /workspace/.ar-token; rc=$?; rm -f /workspace/.ar-token; exit $rc' ]
 
   -   name: 'docker:24-git'
       entrypoint: 'sh'
@@ -17,23 +21,19 @@ steps:
 
   -   name: 'docker:24-git'
       entrypoint: 'sh'
-      args: [ '-c', 'docker build --progress=plain -f build.Dockerfile --push -t "docker.taktik.be/icure/freehealth-connector:$(cat git.version)" --build-arg "repoUsername=$$REPO_USERNAME" --build-arg "repoPassword=$$REPO_PASSWORD" --build-arg "gitVersion=$(cat ./git.version)" .' ]
-      secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
+      args: [ '-c', 'docker build --progress=plain -f build.Dockerfile --push -t "europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector:$(cat git.version)" --build-arg "gitVersion=$(cat ./git.version)" .' ]
 
   -   name: 'docker:24-git'
       entrypoint: 'sh'
-      args: [ '-c', 'docker build --builder multiarch --progress=plain -f package.Dockerfile --push --platform linux/amd64,linux/arm64 -t docker.taktik.be/icure/freehealth-connector:latest -t docker.taktik.be/icure/freehealth-connector:$(cat ./git.version) --build-arg "version=$(cat ./git.version)" .' ]
+      args: [ '-c', 'docker build --builder multiarch --progress=plain -f package.Dockerfile --push --platform linux/amd64,linux/arm64 -t europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector:latest -t europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector:$(cat ./git.version) --build-arg "version=$(cat ./git.version)" .' ]
+
+  # Fresh token: the image builds can take most of the one-hour token lifetime
+  -   name: 'gcr.io/cloud-builders/gcloud'
+      entrypoint: 'bash'
+      args: [ '-c', 'gcloud auth print-access-token > /workspace/.ar-token' ]
 
   -   name: 'alpine/helm'
       entrypoint: 'sh'
-      args: [ '-c', 'v=$(cat git.version) && helm package ./deployment/helm/freehealth-connector --version $v --app-version $v -d . && apk --no-cache add curl && curl -F file=@./freehealth-connector-${v}.tgz -u $$REPO_USERNAME:$$REPO_PASSWORD "https://helm.taktik.be/service/rest/v1/components?repository=helm"' ]
-      secretEnv: [ 'REPO_USERNAME', 'REPO_PASSWORD' ]
-
-availableSecrets:
-  secretManager:
-    - versionName: projects/taktik-dev/secrets/ci-repo-username/versions/1
-      env: 'REPO_USERNAME'
-    - versionName: projects/taktik-dev/secrets/ci-repo-password/versions/1
-      env: 'REPO_PASSWORD'
+      args: [ '-c', 'helm registry login europe-west1-docker.pkg.dev --username=oauth2accesstoken --password-stdin < /workspace/.ar-token; rc=$?; rm -f /workspace/.ar-token; [ $rc -eq 0 ] || exit $rc; v=$(cat git.version) && helm package ./deployment/helm/freehealth-connector --version $v --app-version $v -d . && helm push ./freehealth-connector-${v}.tgz oci://europe-west1-docker.pkg.dev/taktik-icure/helm' ]
 
 timeout: 2700s

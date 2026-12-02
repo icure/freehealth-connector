@@ -1,5 +1,9 @@
 pullPolicy: "IfNotPresent"
 
+# The image is in the private Artifact Registry repository europe-west1-docker.pkg.dev/taktik-icure/docker
+imagePullSecrets:
+  - name: gcp-regsecret
+
 ingress:
   enabled: false
   annotations: {}
@@ -19,7 +23,7 @@ ingress:
 
 images:
     freehealthconnector:
-        repository: "docker.taktik.be/icure/freehealth-connector"
+        repository: "europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector"
         tag: "" # helm install
         replicaCount: 1
         javaOpts: "" # JVM options, e.g. -Dorg.taktik.connector.technical.config.location=/prod/org.taktik.connector.technical.properties

@@ -46,7 +46,7 @@ The STS (Security Token Service) controller handles keystore uploads and token g
 - `application.properties` — Server config (port 8090), JWT settings, MyCarEnet timezone
 - `src/main/resources/acpt/` and `src/main/resources/prod/` — Environment-specific eHealth trust stores
 - `compiled/` — Pre-compiled eHealth JAXB classes from various connector versions and Recipe SDK versions
-- Custom Maven repos: `repo.ehealth.fgov.be` (eHealth artifacts), `maven.taktik.be` (Taktik internal)
+- Custom Maven repos: `repo.ehealth.fgov.be` (eHealth artifacts), GCP Artifact Registry `taktik-icure/maven-icure` and `maven-icure-public` (Taktik internal), `www.e-contract.be/maven2` (commons-eid), `repo.spring.io/milestone` (Spring Cloud milestone BOMs). Publishing still targets `maven.taktik.be` (`mavenRepository` properties)
 
 ### eHealth Services Mapped
 

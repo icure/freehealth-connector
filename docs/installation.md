@@ -20,7 +20,7 @@ This guide covers building, configuring and running the Freehealth Connector (FH
 |---|---|
 | JDK | 21 (the build uses a Kotlin JVM toolchain 21 and `sourceCompatibility = 21`) |
 | Gradle | Provided by the wrapper (`./gradlew`, Gradle 8.13) — no local install needed |
-| Network access to Maven repositories | Maven Central, `https://maven.taktik.be/content/groups/public` and `https://repo.ehealth.fgov.be/artifactory/maven2` (see `settings.gradle.kts`). Both custom repositories are read anonymously. |
+| Network access to Maven repositories | Maven Central, the Gradle plugin portal, `https://europe-west1-maven.pkg.dev/taktik-icure/maven-icure` and `maven-icure-public` (Taktik/iCure artifacts), `https://www.e-contract.be/maven2` (`be.fedict.commons-eid`), `https://repo.spring.io/milestone` (Spring Cloud milestone BOMs only) and `https://repo.ehealth.fgov.be/artifactory/maven2` (see `settings.gradle.kts`). All are read anonymously. |
 | eHealth credentials | A PKCS#12 eHealth certificate (keystore) for each healthcare party or organisation that will call eHealth, plus its passphrase. These are uploaded at runtime through `/sts/keystore`; nothing is baked into the server. |
 | MyCareNet package licence | Required for every MyCareNet service (GenIns, MDA, eFact, eAttest, Chapter IV, eAgreement, GMD, MHM, Tarification, Mediprima). See [MyCareNet licence](#mycarenet-licence). |
 | CouchDB (optional) | Only needed if you want HTTP Basic authentication backed by per-user records. See [Users and Basic authentication](#users-and-basic-authentication). |
@@ -162,8 +162,8 @@ Two Dockerfiles are provided:
 - `package.Dockerfile`: copies the jar from the build image into `gcr.io/distroless/java21-debian12:nonroot` and runs `java -jar /app/fhc.jar`. It sets `SERVER_PORT=8080`, exposes 8080, declares a `HEALTHCHECK` on `/actuator/health` (using the bundled `misc/health-check/HealthCheck.class`), and prepares `/opt/ehealth` for the `nonroot` user.
 
 ```bash
-# package.Dockerfile starts FROM docker.taktik.be/icure/freehealth-connector:$version (the build image)
-docker build -f build.Dockerfile -t docker.taktik.be/icure/freehealth-connector:local .
+# package.Dockerfile starts FROM europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector:$version (the build image)
+docker build -f build.Dockerfile -t europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector:local .
 docker build -f package.Dockerfile --build-arg version=local -t freehealth-connector:local .
 
 docker run --rm -p 8080:8080 \
@@ -173,7 +173,7 @@ docker run --rm -p 8080:8080 \
 
 The distroless image has no shell, so pass JVM options with `JDK_JAVA_OPTIONS`, which the `java` launcher reads by itself (`JAVA_OPTS` would be ignored). To listen on another port, override `SERVER_PORT`.
 
-The CI pipeline (`ci/cloudbuild.yaml`) builds and pushes `docker.taktik.be/icure/freehealth-connector:<git version>` for `linux/amd64` and `linux/arm64`, and publishes the Helm chart to `helm.taktik.be`.
+The CI pipeline (`ci/cloudbuild.yaml`) builds and pushes `europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector:<git version>` for `linux/amd64` and `linux/arm64`, and pushes the Helm chart to `oci://europe-west1-docker.pkg.dev/taktik-icure/helm`. Both repositories are private; the build service account authenticates with an access token.
 
 ## Kubernetes (Helm)
 
@@ -191,7 +191,8 @@ Important values (`values.yaml`):
 
 | Value | Default | Notes |
 |---|---|---|
-| `images.freehealthconnector.repository` / `tag` | `docker.taktik.be/icure/freehealth-connector` / chart version | Pulls with the `regsecret` image pull secret |
+| `images.freehealthconnector.repository` / `tag` | `europe-west1-docker.pkg.dev/taktik-icure/docker/freehealth-connector` / chart version | Private repository |
+| `imagePullSecrets` | `[{name: gcp-regsecret}]` | Pull secret able to read the Artifact Registry `docker` repository |
 | `images.freehealthconnector.replicaCount` | `1` | See [Clustering and scaling](#clustering-and-scaling) |
 | `images.freehealthconnector.servicePort` | `8080` | Container port; also exported as `SERVER_PORT` |
 | `images.freehealthconnector.javaOpts` | empty | JVM options (environment selection, heap size, ...) |
