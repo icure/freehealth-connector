@@ -90,7 +90,7 @@ class EagreementServiceUtilsImpl(): EagreementServiceUtils {
         }
     }
 
-    override fun getPractitioner(practitionerId: String, hcpNihii: String, hcpFirstName: String, hcpLastName: String): Practitioner {
+    override fun getPractitioner(practitionerId: String, hcpNihii: String, hcpFirstName: String?, hcpLastName: String): Practitioner {
         return Practitioner().apply {
             id = "Practitioner$practitionerId"
             meta = Meta(
@@ -105,7 +105,7 @@ class EagreementServiceUtilsImpl(): EagreementServiceUtils {
             name = listOf(
                 HumanName(
                     family = hcpLastName,
-                    given = listOf(hcpFirstName)
+                    given = hcpFirstName?.takeIf { it.isNotBlank() }?.let { listOf(it) }.orEmpty()
                 )
             )
         }
@@ -635,7 +635,7 @@ class EagreementServiceUtilsImpl(): EagreementServiceUtils {
             gson.getAsJsonObject("Bundle").getAsJsonArray("entry").add(practitioner1)
         }
 
-        if (prescriberNihii != null && prescriberFirstName != null && prescriberLastName != null) {
+        if (prescriberNihii != null && prescriberLastName != null) {
             val practitioner2 = JsonObject()
             practitioner2.addProperty("fullUrl", "urn:uuid:" + uuidGenerator.generateId())
             practitioner2.add(
