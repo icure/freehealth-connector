@@ -90,7 +90,7 @@ class EagreementServiceUtilsImpl(): EagreementServiceUtils {
         }
     }
 
-    override fun getPractitioner(practitionerId: String, hcpNihii: String, hcpFirstName: String, hcpLastName: String): Practitioner {
+    override fun getPractitioner(practitionerId: String, hcpNihii: String, hcpFirstName: String?, hcpLastName: String): Practitioner {
         return Practitioner().apply {
             id = "Practitioner$practitionerId"
             meta = Meta(
@@ -105,7 +105,7 @@ class EagreementServiceUtilsImpl(): EagreementServiceUtils {
             name = listOf(
                 HumanName(
                     family = hcpLastName,
-                    given = listOf(hcpFirstName)
+                    given = hcpFirstName?.takeIf { it.isNotBlank() }?.let { listOf(it) }.orEmpty()
                 )
             )
         }
@@ -613,7 +613,7 @@ class EagreementServiceUtilsImpl(): EagreementServiceUtils {
             addEntry("urn:uuid:" + uuidGenerator.generateId(), getPractitioner("1", hcpNihii, hcpFirstName, hcpLastName))
         }
 
-        if (prescriberNihii != null && prescriberFirstName != null && prescriberLastName != null) {
+        if (prescriberNihii != null && prescriberLastName != null) {
             addEntry("urn:uuid:" + uuidGenerator.generateId(), getPractitioner("2", prescriberNihii, prescriberFirstName, prescriberLastName))
         }
 

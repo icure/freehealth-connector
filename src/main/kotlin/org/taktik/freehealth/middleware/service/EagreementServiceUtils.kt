@@ -23,7 +23,7 @@ import org.taktik.icure.fhir.entities.r4.servicerequest.ServiceRequest
 interface EagreementServiceUtils {
     fun getPractitionerRole(practitionerRoleId: String, practitionerRole: String): PractitionerRole?
 
-    fun getPractitioner(practitionerId: String, hcpNihii: String, hcpFirstName: String, hcpLastName: String): Practitioner?
+    fun getPractitioner(practitionerId: String, hcpNihii: String, hcpFirstName: String?, hcpLastName: String): Practitioner?
 
     fun getCodableConcept(system: String, code: String): CodeableConcept?
     fun getClaim(
