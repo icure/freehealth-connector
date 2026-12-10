@@ -44,7 +44,7 @@ class AddressbookServiceImplTest {
             expectedCbeQualities.map { it to "cbe" }).forEach { (quality, expectedIdentifier) ->
             assertThat(QualityType.forAddressBookOrganization(quality)?.identifierType?.getType(IdentifierType.EHBOX))
                 .describedAs("identifier type for %s", quality)
-                .isEqualTo(expectedIdentifier.toUpperCase())
+                .isEqualTo(expectedIdentifier.uppercase())
 
             val organization = HealthCareOrganization().apply {
                 id = TypeCodeType().apply { value = "0123456789" }

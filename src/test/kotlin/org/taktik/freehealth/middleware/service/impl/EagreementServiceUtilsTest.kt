@@ -74,7 +74,7 @@ class EagreementServiceUtilsTest {
         val practitionerWithNullFirstName = agreementServiceUtils.getPractitioner(practitionerId, hcpNihii, null, hcpLastName)
         val practitionerWithBlankFirstName = agreementServiceUtils.getPractitioner(practitionerId, hcpNihii, "   ", hcpLastName)
 
-        val mapper = ObjectMapper().registerModule(KotlinModule())
+        val mapper = ObjectMapper().registerKotlinModule()
         println("Result (null): " + mapper.writeValueAsString(practitionerWithNullFirstName))
         println("Result (blank): " + mapper.writeValueAsString(practitionerWithBlankFirstName))
 
