@@ -66,6 +66,32 @@ class EagreementServiceUtilsTest {
     }
 
     @Test
+    fun getPractitionerWithoutFirstName() {
+        val practitionerId = "2"
+        val hcpNihii = "54263481527"
+        val hcpLastName = "Marchand"
+
+        val practitionerWithNullFirstName = agreementServiceUtils.getPractitioner(practitionerId, hcpNihii, null, hcpLastName)
+        val practitionerWithBlankFirstName = agreementServiceUtils.getPractitioner(practitionerId, hcpNihii, "   ", hcpLastName)
+
+        val mapper = ObjectMapper().registerKotlinModule()
+        println("Result (null): " + mapper.writeValueAsString(practitionerWithNullFirstName))
+        println("Result (blank): " + mapper.writeValueAsString(practitionerWithBlankFirstName))
+
+        assertNotNull(practitionerWithNullFirstName)
+        assertEquals("Practitioner$practitionerId", practitionerWithNullFirstName.id)
+        assertEquals(1, practitionerWithNullFirstName.name?.size)
+        val nameNull = practitionerWithNullFirstName.name?.first()
+        assertEquals(hcpLastName, nameNull?.family)
+        assertTrue(nameNull?.given.isNullOrEmpty())
+
+        assertNotNull(practitionerWithBlankFirstName)
+        val nameBlank = practitionerWithBlankFirstName.name?.first()
+        assertEquals(hcpLastName, nameBlank?.family)
+        assertTrue(nameBlank?.given.isNullOrEmpty())
+    }
+
+    @Test
     fun getCodableConcept() {
 
         val codeableConcept = agreementServiceUtils.getCodableConcept("https://example.com/system", "exampleCode")
