@@ -16,5 +16,6 @@ fun hcpTypeFromSamlToken(samlToken: SAMLToken) = when (samlToken.quality) {
     "dentist" -> "persdentist"
     "physiotherapist" -> "persphysiotherapist"
     "midwife" -> "persmidwife"
+    "dietician" -> "persdietician"
     else -> null
 }
