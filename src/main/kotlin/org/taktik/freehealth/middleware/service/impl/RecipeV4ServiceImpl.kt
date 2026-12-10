@@ -121,11 +121,26 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.zip.DataFormatException
 import javax.xml.bind.JAXBContext
 import javax.xml.bind.JAXBException
 import javax.xml.datatype.XMLGregorianCalendar
 import be.recipe.services.feedback.Feedback as FeedbackText
+
+/**
+ * Expiration date of a prescription: the requested one, defaulting to 3 months minus one day
+ * after the delivery date (or [now]), and never later than one year minus one day from [now].
+ */
+internal fun effectiveExpirationDate(
+    expirationDate: LocalDateTime?,
+    deliveryDate: LocalDateTime?,
+    now: LocalDateTime
+): LocalDateTime {
+    val unconstrainedDate = expirationDate ?: (deliveryDate ?: now).plusMonths(3).minusDays(1)
+    val limitDate = now.plusYears(1).minusDays(1)
+    return if (unconstrainedDate.isAfter(limitDate)) limitDate else unconstrainedDate
+}
 
 @Service
 class RecipeV4ServiceImpl(
@@ -135,9 +150,12 @@ class RecipeV4ServiceImpl(
 ) : RecipeV4Service {
     val log = LoggerFactory.getLogger(this.javaClass)!!
 
-    private val ridCache = CacheBuilder.newBuilder().build<String, GetPrescriptionForPrescriberResult>()
+    // Keyed by "keystoreId:rid" so that a prescription is only served back to the keystore that fetched it
+    private val ridCache = CacheBuilder.newBuilder().expireAfterWrite(12, TimeUnit.HOURS).maximumSize(100_000).build<String, GetPrescriptionForPrescriberResult>()
     private val feedbacksCache: Cache<String, SortedSet<Feedback>> =
-        CacheBuilder.newBuilder().build<String, SortedSet<Feedback>>()
+        CacheBuilder.newBuilder().expireAfterWrite(12, TimeUnit.HOURS).maximumSize(100_000).build<String, SortedSet<Feedback>>()
+
+    private fun cacheKey(keystoreId: UUID, rid: String) = "$keystoreId:$rid"
     private val service = PrescriberIntegrationModuleV4Impl(stsService, keyDepotService)
     private val validator = KmehrValidator();
 
@@ -169,7 +187,7 @@ class RecipeV4ServiceImpl(
             }
             val futures = es.invokeAll<GetPrescriptionForPrescriberResult>(ridList.prescriptions.map { rid ->
                 Callable<GetPrescriptionForPrescriberResult> {
-                    ridCache[rid, {
+                    ridCache[cacheKey(keystoreId, rid), {
                         service.getPrescription(
                             samlToken,
                             credential,
@@ -191,7 +209,7 @@ class RecipeV4ServiceImpl(
 
             try {
                 for (d in getFeedback.get()) {
-                    feedbacksCache[d.rid!!, { TreeSet() }].add(d)
+                    feedbacksCache[cacheKey(keystoreId, d.rid!!), { TreeSet() }].add(d)
                 }
             } catch (e: ExecutionException) {
                 log.error("Unexpected error", e)
@@ -698,6 +716,9 @@ class RecipeV4ServiceImpl(
         visionOthers: VisionOtherPrescribers?
     ): Pair<Kmehrmessage, String> {
         val selectedType: String = inferPrescriptionType(medications, prescriptionType)
+        // The expiration date written in the Kmehr must be the one sent to Recip-e in the request,
+        // otherwise the prescription is rejected as badly formed.
+        val effectiveExpirationDate = effectiveExpirationDate(expirationDate, deliveryDate, LocalDateTime.now())
 
         val m = getKmehrPrescription(
             patient,
@@ -711,7 +732,7 @@ class RecipeV4ServiceImpl(
             packageVersion ?: "",
             vendorEmail,
             vendorPhone,
-            expirationDate,
+            effectiveExpirationDate,
             lang
         )
         val os = ByteArrayOutputStream()
@@ -726,11 +747,6 @@ class RecipeV4ServiceImpl(
             //throw IllegalArgumentException("Invalid $selectedType prescription XML:\n${String(prescription)}", e);
         }
 
-        val unconstrainedDate =
-            expirationDate ?: deliveryDate?.plusMonths(3)?.minusDays(1) ?: LocalDateTime.now().plusMonths(3)
-                .minusDays(1)
-        val limitDate = LocalDateTime.now().plusYears(1).minusDays(1)
-
         val prescriptionId = service.createPrescription(
             samlToken,
             credential,
@@ -738,7 +754,7 @@ class RecipeV4ServiceImpl(
             hcpNihii,
             feedback,
             selectedType,
-            if (unconstrainedDate.isAfter(limitDate)) limitDate else unconstrainedDate,
+            effectiveExpirationDate,
             prescription,
             vision,
             visionOthers,
@@ -1265,9 +1281,11 @@ class RecipeV4ServiceImpl(
     }
 
     @Throws(JAXBException::class)
-    override fun getPrescription(rid: String): PrescriptionFullWithFeedback? {
-        val r = ridCache.getIfPresent(rid) ?: return null
-        val fd = feedbacksCache.getIfPresent(rid)
+    override fun getPrescription(keystoreId: UUID, passPhrase: String, rid: String): PrescriptionFullWithFeedback? {
+        stsService.getKeyStore(keystoreId, passPhrase)
+            ?: throw IllegalArgumentException("Cannot open keystore $keystoreId")
+        val r = ridCache.getIfPresent(cacheKey(keystoreId, rid)) ?: return null
+        val fd = feedbacksCache.getIfPresent(cacheKey(keystoreId, rid))
         val result =
             PrescriptionFullWithFeedback(r.creationDate.time, r.encryptionKeyId, r.rid, r.feedbackAllowed, r.patientId)
         fd?.let { result.feedbacks = ArrayList(fd) }
